@@ -19,7 +19,7 @@ Context Lens 是一个用于 macOS Codex / ChatGPT 桌面端的第三方本地�
   <a href="#安装与使用">安装与使用</a> · <a href="#更新">更新</a> · <a href="#常见问题">常见问题</a> · <a href="CONTRIBUTING.md">贡献</a>
 </p>
 
-![Context Lens 面板预览](docs/assets/panel-preview.png)
+![Context Lens 悬停面板展示上下文占用、分类用量、平均速度和总耗时](docs/assets/panel-preview.png)
 
 
 ## 功能
