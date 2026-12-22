@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/Cloudkkk/codex-context-lens/actions/workflows/ci.yml"><img src="https://github.com/Cloudkkk/codex-context-lens/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
-  <img src="https://img.shields.io/badge/version-0.3.5-6366f1" alt="Version 0.3.5">
+  <img src="https://img.shields.io/badge/version-0.3.7-6366f1" alt="Version 0.3.7">
   <img src="https://img.shields.io/badge/platform-macOS-lightgrey" alt="macOS">
 </p>
 
@@ -38,7 +38,7 @@ Context Lens 是一个用于 macOS Codex / ChatGPT 桌面端的第三方本地�
 
 需要 macOS Codex / ChatGPT 桌面端；优先使用应用自带 Python，也兼容本机 Python 3.9+。
 
-1. 在 [最新 Release](https://github.com/Cloudkkk/codex-context-lens/releases/latest) 下载 **`Context-Lens-0.3.5-macOS.pkg`**，双击完成安装。
+1. 在 [最新 Release](https://github.com/Cloudkkk/codex-context-lens/releases/latest) 下载 **`Context-Lens-<版本号>-macOS.pkg`**，双击完成安装。
 2. 打开 Codex 的 Context Lens 插件详情，运行 **Setup** 初始化技能，等待提示和 codex 自动重启即可。
 3. 重开后，鼠标hover assistant消息下方的饼图按钮即可查看 context 使用量。
 

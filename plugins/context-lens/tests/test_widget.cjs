@@ -11,6 +11,7 @@ class Element {
     this.dataset = new Proxy({}, { get: (_, key) => this.getAttribute('data-' + key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())),
       set: (_, key, value) => { this.setAttribute('data-' + key.replace(/[A-Z]/g, c => '-' + c.toLowerCase()), value); return true; } });
   }
+  get localName() { return this.tag; }
   set id(value) { this.setAttribute('id', value); } get id() { return this.getAttribute('id') || ''; }
   set className(value) { this.setAttribute('class', value); } get className() { return this.getAttribute('class') || ''; }
   set textContent(value) { this.text = String(value); this.children = []; }
@@ -31,7 +32,7 @@ class Element {
   querySelectorAll(selector) { return this.children.flatMap(n => [...(n.matches(selector) ? [n] : []), ...n.querySelectorAll(selector)]); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
   append(...nodes) { for (const n of nodes) { n.remove(); n.parentElement = this; this.children.push(n); } }
-  insertBefore(node, reference) { node.remove(); node.parentElement = this; this.children.splice(this.children.indexOf(reference), 0, node); }
+  insertBefore(node, reference) { if (reference === null) return this.append(node); node.remove(); node.parentElement = this; this.children.splice(this.children.indexOf(reference), 0, node); }
   remove() { if (this.parentElement) this.parentElement.children.splice(this.parentElement.children.indexOf(this), 1); this.parentElement = null; }
   replaceChildren(...nodes) { for (const n of [...this.children]) n.remove(); this.text = ''; this.append(...nodes); }
   get nextElementSibling() { return this.parentElement?.children[this.parentElement.children.indexOf(this) + 1] || null; }
@@ -202,4 +203,67 @@ test('six metrics preserve full input with cache and reasoning as subcounts', as
   const metrics = panel.querySelector('.usage').children;
   assert.deepEqual(metrics.map(metric => metric.children.map(child => child.textContent)),
     [['输入总量', '644,583'], ['输出', '3,574'], ['推理', '1,171'], ['缓存读取', '638,615'], ['平均速度', '—'], ['总耗时', '—']]);
+});
+
+function modernReply(f) {
+  const message = f.doc.querySelector('[data-local-conversation-final-assistant]');
+  const wrapper = message.parentElement;
+  wrapper.querySelector('[data-assistant-message-sent-time]').parentElement.remove();
+  const user = new Element('div'); user.setAttribute('data-local-conversation-user-anchor', '');
+  const userRow = new Element('div'); userRow.className = 'turn-action-controls';
+  user.append(userRow); wrapper.insertBefore(user, message);
+  const final = new Element('div'); final.setAttribute('data-final-response', ''); final.className = 'group';
+  const row = new Element('div'); row.className = 'flex turn-action-controls';
+  const actions = new Element('div'); actions.setAttribute('data-markdown-copy', '');
+  actions.append(new Element('button'));
+  const time = new Element('span'), label = new Element('span');
+  label.setAttribute('data-markdown-copy', ''); label.textContent = '12:00'; time.append(label);
+  row.append(actions, time); final.append(row); message.append(final);
+  return { row, time, final, userRow };
+}
+
+test('modern assistant controls mount once before the time, leaving user controls alone', async t => {
+  const f = fixture('chat', ['one']); t.after(() => f.api.dispose());
+  const { row, time, final, userRow } = modernReply(f);
+  const data = payload(f, 'chat', ['one']);
+  f.api.update(data); await tick();
+  const button = row.querySelector('[data-context-lens-button]');
+  assert.ok(button);
+  assert.equal(button.nextElementSibling, time);
+  assert.equal(button.dataset.turnId, 'one');
+  assert.equal(button.textContent, '10%');
+  assert.ok(final.matches('[data-context-lens-hover-scope]'));
+  assert.equal(userRow.children.length, 0);
+  f.api.update(data); await tick();
+  assert.equal(f.api.status().buttons, 1);
+  assert.equal(row.querySelector('[data-context-lens-button]'), button);
+});
+
+test('modern controls support a missing or late timestamp and remount after replacement', async t => {
+  const f = fixture('chat', ['one']); t.after(() => f.api.dispose());
+  const { row, time, final } = modernReply(f);
+  const data = payload(f, 'chat', ['one']);
+  time.remove(); f.api.update(data); await tick();
+  const button = row.querySelector('[data-context-lens-button]');
+  assert.ok(button); assert.equal(button.nextElementSibling, null);
+  row.append(time); f.api.update(data); await tick();
+  assert.equal(button.nextElementSibling, time);
+  const next = new Element('div'); next.className = 'turn-action-controls';
+  final.replaceChildren(next); f.api.update(data); await tick();
+  assert.equal(f.api.status().buttons, 1);
+  assert.ok(next.querySelector('[data-context-lens-button]'));
+});
+
+test('modern controls skip unfinished turns, ambiguous rows and user-only actions', async t => {
+  const f = fixture('chat', ['one']); t.after(() => f.api.dispose());
+  const { row, final } = modernReply(f);
+  const data = payload(f, 'chat', ['one']);
+  data.turns[0].completed = false; f.api.update(data); await tick();
+  assert.equal(f.api.status().buttons, 0);
+  data.turns[0].completed = true;
+  const other = new Element('div'); other.className = 'turn-action-controls';
+  final.append(other); f.api.update(data); await tick();
+  assert.equal(f.api.status().buttons, 0);
+  other.remove(); row.remove(); f.api.update(data); await tick();
+  assert.equal(f.api.status().buttons, 0);
 });

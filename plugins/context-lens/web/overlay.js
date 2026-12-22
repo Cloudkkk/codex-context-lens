@@ -141,6 +141,20 @@
     const keys = [container.getAttribute('data-turn-key'), node.getAttribute('data-content-search-assistant-turn-key'), node.id].filter(Boolean);
     return window.__codexContextLensMatching.matchTurn(keys, turnId ? '' : node.textContent, state.turns, turnId, turnIndex);
   }
+  function actionTarget(node, wrapper) {
+    const legacy = wrapper.querySelector('[data-assistant-message-sent-time]');
+    if (legacy) return { row: legacy.parentElement, before: legacy };
+
+    // New desktop builds keep the controls but no longer mark the sent time.
+    // Scope to this final response: the same turn also contains user actions.
+    const rows = Array.from(node.querySelectorAll('.turn-action-controls')).filter(row =>
+      row.parentElement.matches('[data-final-response]') && visible(row));
+    if (rows.length !== 1) return null;
+    const row = rows[0];
+    const before = Array.from(row.children).find(child =>
+      child.localName === 'span' && child.querySelector('[data-markdown-copy]'));
+    return { row, before: before || null };
+  }
   function scan() {
     scanTimer = null;
     diagnostics = { candidates: 0, matchedTurns: 0, actionRows: 0, hiddenCandidates: 0, idMatches: 0, textMatches: 0, unmatchedTurns: 0, reason: 'scanning' };
@@ -165,8 +179,7 @@
         continue;
       }
       const wrapper = node.closest('[data-turn-key]') || node;
-      const stamp = wrapper.querySelector('[data-assistant-message-sent-time]');
-      const row = stamp?.parentElement;
+      const { row, before } = actionTarget(node, wrapper) || {};
       if (row) diagnostics.actionRows++;
       if (!row || rows.has(row)) continue;
       const turn = matchTurn(node);
@@ -195,14 +208,13 @@
         button.addEventListener('mouseleave', () => { clearTimeout(openTimer); delayedHide(); });
         button.addEventListener('focus', () => show(button)); button.addEventListener('blur', delayedHide);
         button.addEventListener('click', event => { event.stopPropagation(); if (activeButton === button && pinned) hide(); else { pinned = true; show(button); } });
-        row.insertBefore(button, stamp);
       }
       button.dataset.turnId = turn.turn_id;
       button.dataset.sessionId = state.sessionId;
       const label = turn.capacity ? (turn.used / turn.capacity * 100).toFixed(0) + '%' : format(turn.used);
       const percentage = button.querySelector('[data-context-lens-percentage]');
       if (percentage.textContent !== label) percentage.textContent = label;
-      if (button.nextElementSibling !== stamp) row.insertBefore(button, stamp);
+      if (button.parentElement !== row || button.nextElementSibling !== before) row.insertBefore(button, before);
       keep.add(button);
     }
     document.querySelectorAll(`[${marker}]`).forEach(button => { if (!keep.has(button)) { if (button === activeButton) hide(); button.remove(); } });
